@@ -1747,7 +1747,7 @@ fn one_space(status: &str, home: Option<&str>, tabs: Vec<(&str, &str)>) -> Vec<V
 
 #[gpui::test]
 fn wide_space_rows_show_the_dot_for_blocked_and_done_only(cx: &mut TestAppContext) {
-    cx.update(gpui_shell::init);
+    cx.update(herdr_shell::init);
     let staged = Staged::new();
     for (status, lit) in [("blocked", true), ("done", true), ("working", false), ("idle", false)] {
         let tree = spaces_tree(cx, &staged, 268, one_space(status, None, vec![("t1", status)]));
@@ -1762,7 +1762,7 @@ fn wide_space_rows_show_the_dot_for_blocked_and_done_only(cx: &mut TestAppContex
 
 #[gpui::test]
 fn the_wide_dot_uses_the_rails_colours(cx: &mut TestAppContext) {
-    cx.update(gpui_shell::init);
+    cx.update(herdr_shell::init);
     let staged = Staged::new();
     let line = |cx: &mut TestAppContext, width, status: &str| {
         let tree = spaces_tree(cx, &staged, width, one_space(status, None, vec![("t1", status)]));
@@ -1784,7 +1784,7 @@ fn the_wide_dot_uses_the_rails_colours(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn the_dot_follows_the_home_tab_and_any_blocked_tab_when_there_is_a_home_tab(cx: &mut TestAppContext) {
-    cx.update(gpui_shell::init);
+    cx.update(herdr_shell::init);
     let staged = Staged::new();
     for width in [268, 44] {
         // Another tab is done, the home tab is idle: no dot.
@@ -1814,7 +1814,7 @@ fn the_dot_follows_the_home_tab_and_any_blocked_tab_when_there_is_a_home_tab(cx:
 
 #[gpui::test]
 fn each_space_gets_its_own_dot_by_its_own_home_tab(cx: &mut TestAppContext) {
-    cx.update(gpui_shell::init);
+    cx.update(herdr_shell::init);
     let staged = Staged::new();
     for width in [268, 44] {
         let tree = spaces_tree(cx, &staged, width, vec![
@@ -1836,7 +1836,7 @@ fn tab_menu_tree(cx: &mut TestAppContext, staged: &Staged, home: Option<&str>) -
 
 #[gpui::test]
 fn the_tab_menu_offers_pin_or_unpin_as_home_tab(cx: &mut TestAppContext) {
-    cx.update(gpui_shell::init);
+    cx.update(herdr_shell::init);
     let staged = Staged::new();
     let plain = tab_menu_tree(cx, &staged, None);
     assert!(plain.contains("Pin as home tab"), "{plain}");
@@ -1856,7 +1856,7 @@ fn tabs_tree(cx: &mut TestAppContext, staged: &Staged, home: Option<&str>) -> St
 
 #[gpui::test]
 fn the_home_tab_shows_a_pin_marker_in_the_tab_bar(cx: &mut TestAppContext) {
-    cx.update(gpui_shell::init);
+    cx.update(herdr_shell::init);
     let staged = Staged::new();
     let has_pin = |tree: &str| tree.contains("mods/tabs/pin.svg");
     let plain = tabs_tree(cx, &staged, None);
