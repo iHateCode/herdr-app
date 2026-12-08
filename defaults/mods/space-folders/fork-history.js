@@ -51,11 +51,13 @@ export function step(trail, dir, live) {
 }
 
 // The trail once `id` shows: a back or forward lands where it aimed; any other move
-// starts a new branch. The same trail (===) when nothing changes.
+// starts a new branch. The same trail (===) when nothing changes. A render can still
+// show the old place after a back or forward was asked for (space.select is queued, and
+// setShared re-renders at once), so that keeps the step on its way instead of pushing.
 export function visit(trail, id) {
   if (!id) return trail;
   if (trail.going?.id === id) return { ...trail, i: trail.going.i, going: null };
-  if (trail.list[trail.i] === id && !trail.going) return trail;
+  if (trail.list[trail.i] === id) return trail;
   return push(trail, id);
 }
 

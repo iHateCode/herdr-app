@@ -532,7 +532,7 @@ export class SpaceList {
   }
 
   menu(w) {
-    openOverlay({ mod: MOD, kind: "popup", width: 216, height: 320, props: { menu: "space", space: w.id } }); // fork: our own menu, with the repo folder items
+    openOverlay({ mod: MOD, kind: "popup", width: 216, height: 340, props: { menu: "space", space: w.id } }); // fork: our own menu, with the repo folder items; 340 fits all 9 items with the colors open
   }
 
   orderingDue(now, ms) {
