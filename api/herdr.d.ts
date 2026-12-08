@@ -562,3 +562,18 @@ export interface FolderWatch extends Promise<string[]> {
   /** Resolves with [] and releases this call's watch. Safe to call again or after settlement. */
   cancel(): void;
 }
+
+// Fork additions
+//
+// These merge into TabInfo and SpaceInfo above by TypeScript interface
+// declaration merging, so a mod sees one type with `home` on it.
+
+export interface TabInfo {
+  /** Pinned as its space's home tab (tab.pin): showing the space shows it. */
+  home: boolean;
+}
+
+export interface SpaceInfo {
+  /** The id of its home tab (tab.pin), or null. */
+  home: string | null;
+}
