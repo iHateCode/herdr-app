@@ -13,7 +13,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, ScrollHandle } from "gpui-base";
-import { agents, terminals, spaces, machines, panes, run, openOverlay, closeOverlay, props, exec, hc, theme, shared, setShared, watchFolder, window, layout, pickFolder, home, nextCommand } from "herdr";
+import { agents, terminals, spaces, machines, panes, run, openOverlay, closeOverlay, props, exec, notify, hc, theme, shared, setShared, watchFolder, window, layout, pickFolder, home, nextCommand } from "herdr";
 
 // A machine's folders live in a file in its home, so every screen showing its
 // spaces shows the same folders: { list: [{ id, name, folded }], of: { spaceId:
@@ -245,6 +245,24 @@ const NEW_FOLDER = "New folder";
 const lastPart = (p) => {
   const part = p.trim().replace(/[\\/]+$/, "").split(/[\\/]/).pop() ?? "";
   return part === "~" ? "" : part;
+};
+
+// How to open a folder in this OS's file manager, and what the menu calls it.
+// explorer exits 1 even on success, so its exit code is not checked.
+const folderOpener = (platform, path) => {
+  if (platform === "windows") return { label: "Open folder", program: "explorer", args: [path.replace(/\//g, "\\")], checkCode: false };
+  if (platform === "macos") return { label: "Open in Finder", program: "open", args: [path], checkCode: true };
+  return { label: "Open folder", program: "xdg-open", args: [path], checkCode: true };
+};
+
+// Opens a folder in the OS file manager; a failure is shown as a notification, never thrown.
+const openFolder = (path) => {
+  const { program, args, checkCode } = folderOpener(window()?.platform, path);
+  const fail = (body) => notify({ title: "Couldn't open the folder", body, level: "error" });
+  return exec(program, args).then(
+    (r) => { if (checkCode && r.code !== 0) fail((r.stderr ?? "").trim() || `${program} exited with code ${r.code}`); },
+    (e) => fail(String(e?.message ?? e)),
+  );
 };
 
 export default class Spaces extends View {
@@ -745,8 +763,8 @@ export default class Spaces extends View {
         .child(item("space-worktree-open", "Open worktree", () => worktree("open"))))
       .when(git === "linked", (el) => el.child(item("space-worktree-remove", "Remove worktree", () => worktree("remove"))))
       // The checkout the space works in (a worktree's own folder, so its branch), in
-      // Finder. This computer's Finder: not for a space on another machine.
-      .when(Boolean(top) && Boolean(s) && !s.machine, (el) => el.child(item("space-finder", `Open in Finder (${lastPart(top)})`, () => exec("open", [top]))))
+      // the OS file manager. This computer's file manager: not for a space on another machine.
+      .when(Boolean(top) && Boolean(s) && !s.machine, (el) => el.child(item("space-finder", `${folderOpener(window()?.platform, top).label} (${lastPart(top)})`, () => openFolder(top))))
       // The system's folder picker is this computer's: not for a space on another machine.
       // The sidebar asks: the system picker takes focus, which closes this popup
       // and would drop its answer.
@@ -759,7 +777,7 @@ export default class Spaces extends View {
   }
 
   // An agent's menu, under its space: Herdr's tab items for the agent's tab (Herdr's
-  // menu takes no items from other mods), plus Open in Finder for where it works.
+  // menu takes no items from other mods), plus Open folder (the OS file manager) for where it works.
   agentMenuView(t) {
     const { tab, space, cwd, overlay } = this.agentMenu;
     const home = spaces().flatMap((s) => s.tabs ?? []).find((c) => c.id === tab)?.home;
@@ -769,7 +787,7 @@ export default class Spaces extends View {
       .child(item("agent-rename", "Rename", () => run("tab.rename", { id: tab })))
       .child(item("agent-pin", home ? "Unpin home tab" : "Pin as home tab", () => run("tab.pin", { id: tab, pinned: !home })))
       .child(item("agent-new-tab", "New tab", () => run("tab.new", { space })))
-      .when(Boolean(cwd), (el) => el.child(item("agent-finder", `Open in Finder (${lastPart(cwd)})`, () => exec("open", [cwd]))))
+      .when(Boolean(cwd), (el) => el.child(item("agent-finder", `${folderOpener(window()?.platform, cwd).label} (${lastPart(cwd)})`, () => openFolder(cwd))))
       .child(item("agent-close", "Close", () => run("tab.close", { id: tab })));
   }
 
@@ -1036,7 +1054,7 @@ export default class Spaces extends View {
         .on_click(() => run("pane.focus", { pane: a.pane }))
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
-          // Where the agent works now: its pane's live folder. Finder is this computer's.
+          // Where the agent works now: its pane's live folder. The file manager is this computer's.
           const cwd = a.address.includes("/") ? null : panes().find((x) => x.pane === a.pane)?.cwd ?? null;
           openOverlay({ mod: "space-folders", kind: "popup", width: 220, height: 220, props: { agentMenu: { tab: a.tab, space: w.id, cwd } } });
         })
