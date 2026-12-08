@@ -1,7 +1,6 @@
 #!/bin/sh
-# Fork: copies the space-folders and space-header mods from a
-# herdr-space-folders checkout into defaults/mods, so the next build ships
-# them. Usage: scripts/sync-bundled-mods.sh <herdr-space-folders checkout>
+# Fork: copies the space-folders mod from a herdr-space-folders checkout
+# into defaults/mods, so the next build ships it. Usage: scripts/sync-bundled-mods.sh <herdr-space-folders checkout>
 #
 # Copies the files a mod is made of (not hidden files, node_modules, or the
 # jsconfig.json and gpui-kit.d.ts the runtime writes), and removes files the
@@ -31,7 +30,7 @@ sources() {
   (cd "$1" && find . -type f ! -path '*/.*' ! -path '*/node_modules/*' ! -name jsconfig.json ! -name gpui-kit.d.ts | sed 's|^\./||' | sort)
 }
 
-for name in space-folders space-header; do
+for name in space-folders; do
   src=$from/mods/$name
   dst=$repo/defaults/mods/$name
   if [ ! -f "$src/main.js" ]; then
