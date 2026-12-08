@@ -650,6 +650,26 @@ fn herdr_sidebar_renders_its_lists_and_menus(cx: &mut TestAppContext) {
     }
 }
 
+/// Fork: the bundled space-folders draws each part its layout uses, and its
+/// own menus, with only the host calls the mock knows.
+#[gpui::test]
+fn bundled_space_folders_renders_its_parts_and_menus(cx: &mut TestAppContext) {
+    cx.update(herdr_shell::init);
+    let staged = Staged::new();
+    for (props, expected) in [
+        (json!({"part":"spaces"}), "Local"),
+        (json!({"part":"top"}), "Local"),
+        (json!({"part":"foot"}), "This computer"),
+        (json!({"history":true}), "Local"),
+        (json!({"menu":"space","space":"s1"}), "Set repo folder"),
+    ] {
+        let mut values = fixture(true, props.clone(), updates("current", "current"));
+        values.insert("checking".into(), json!(true));
+        let tree = describe_with_values(cx, &staged, "mods/space-folders", values, None).unwrap();
+        assert!(tree.contains(expected), "{props}: {tree}");
+    }
+}
+
 /// A mod's localStorage write lands on the executor; one that lands after the
 /// staged folder's drop recreates it, and the folder outlives the test.
 #[gpui::test]
