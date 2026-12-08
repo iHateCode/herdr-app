@@ -1048,7 +1048,7 @@ export default class Settings extends View {
     };
     return v_flex().w_full().gap(26)
       .when(checks, (el) => el.child(this.group(t, "Update mode", [
-        this.row(t, "App updates", descriptions[u.mode], this.segmented(t, "st-updates", [
+        this.row(t, a.updates ? "App updates" : "Core update checks", descriptions[u.mode], this.segmented(t, "st-updates", [ // fork: a fork build's mode governs core checks only
           ["auto", "Automatic"], ["notify", "Notify only"], ["off", "Off"],
         ], u.mode, (value, cx) => this.change((p) => {
           if (value === "auto") delete p.updates;

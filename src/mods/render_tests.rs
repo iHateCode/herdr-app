@@ -1449,6 +1449,16 @@ fn settings_sections_and_updates(cx: &mut TestAppContext) {
         assert_eq!(tree.contains("st-check-updates"), !disabled, "{tree}");
         assert!(!tree.contains("Check your connection"), "no metadata check failed: {tree}");
     }
+    // Fork: a build without app updates (a fork build) still checks for core
+    // releases, so its mode row names core checks, not app updates.
+    for (app_updates, label, other) in [(true, "App updates", "Core update checks"), (false, "Core update checks", "App updates")] {
+        let mut p = props();
+        p["section"] = json!("updates");
+        let mut u = updates("current", "current");
+        u["app"]["updates"] = json!(app_updates);
+        let tree = describe(cx, &staged, "frame/settings", true, p, u, None).unwrap();
+        assert!(tree.contains(label) && !tree.contains(other), "updates mode row, app updates {app_updates}: {tree}");
+    }
     eprintln!("settings cases: {:?}", start.elapsed());
 }
 
@@ -1771,7 +1781,11 @@ fn shipped_layouts_and_keys(cx: &mut gpui::TestAppContext) {
         layouts.insert(path.file_stem().unwrap().to_str().unwrap().to_owned());
     }
     assert_eq!(layouts, crate::window::shipped_layouts().into_iter().map(str::to_owned).collect());
-    let mod_commands = ["ribbon.next", "space-folders.next", "space-folders.prev"]; // fork: bundled space-folders
+    let mod_commands = [
+        "ribbon.next",
+        "space-folders.next", "space-folders.prev", "space-folders.back", "space-folders.forward",
+        "space-folders.reload", "space-folders.pick", "space-folders.machines",
+    ]; // fork: bundled space-folders
     for text in [
         include_str!("../../defaults/keys.json"),
         include_str!("../../defaults/keys.macos.json"),
