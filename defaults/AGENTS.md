@@ -1542,11 +1542,14 @@ above; where the two disagree, this section wins.
   agent's own name or its tab's name. Absent or empty, every agent sounds.
   Toasts are not filtered.
 - **Mouse side buttons.** The back and forward buttons on the mouse send
-  `back` / `forward` to the `space-header` mod's `nextCommand()`, anywhere in
-  the window, over a terminal too. The space-header mod is bundled (see
-  below), so this works on a default install.
-- **Bundled sidebar add-ons.** `space-folders` and `space-header` ship as
-  default mods, with a `main-folders` layout that uses them (the start layout
+  `back` / `forward` to the `space-folders` mod's `nextCommand()`, anywhere
+  in the window, over a terminal too. space-folders is bundled (see below),
+  so this works on a default install. Its spaces part steps back and forward
+  through the visited spaces; the same commands work from keys as
+  `space-folders.back` and `space-folders.forward`.
+- **Bundled sidebar add-ons.** `space-folders` ships as a default mod (it
+  took in the old `space-header` mod's top bar, history and side-button
+  commands), with a `main-folders` layout that uses it (the start layout
   on a fresh install) and a `layout:main-folders` section in the default
   keys. A bundled mod's folder that holds a `.dev` file is never touched by
   the launch-time sync: not replaced, not moved to `<name>-edited`, not
