@@ -15,6 +15,7 @@ import { v_flex, h_flex } from "gpui-base";
 import { spaces, machines, panes, agents, terminals, run, openOverlay, exec, hc, shared, setShared, watchFolder, window, checking, layoutOptions } from "herdr";
 import { mark, programTab, CHANGED } from "./agents.js";
 import { folderIcon } from "./icons.js";
+import { foldedCount } from "./fork-count.js"; // fork
 import { spaceStatus, rowStatus, markStatuses, waitingSet, calmAgent, calmed, badgeText, lineCommanders, rowHeight, age } from "./fork-status.js"; // fork
 import { ROW, MOD, placeOf, URGENT, FILLS, FILTER, HOSTS, hostOf, machineShown, filterMachine, folders, folderOf, machineFolder, indent, localId, newSpaceIn, newFolder, refreshFolders, saveFolders, reorderFolders, toggleFolder, dropSpace } from "./folders.js";
 
@@ -68,6 +69,7 @@ function soloName(w, tab, ps) {
 const TABS_FROM = 2;
 // A space where nothing happened for this long goes grey.
 const STALE = 24 * 60 * 60 * 1000;
+const quietOn = () => layoutOptions().quiet_spaces !== false;
 // The most agent marks a folded folder or space shows side by side; past that, "+N".
 const MARKS = 8;
 // The order those marks go in: needs you, done, working, idle, then frozen: idle in a space where
@@ -615,7 +617,8 @@ export class SpaceList {
       return el;
     };
     const last = this.lastActivity(), now = Date.now();
-    const stale = w => !w.active && last.has(w.id) && now - last.get(w.id) > STALE;
+    const quiet = quietOn();
+    const stale = w => quiet && !w.active && last.has(w.id) && now - last.get(w.id) > STALE;
     const ctx = { t, collapsed, sp, ms, ps, draw, stale, seen: [], fills: {} };
     const remote = [...new Set([...rows.map(r => r.w.machine).filter(Boolean), ...this.machines.map(m => m.name), ...Object.keys(this.reconnecting)])]
       .filter(m => machineShown(m)).sort();
@@ -724,6 +727,12 @@ export class SpaceList {
     return (w.tabs ?? []).filter(c => ps.some(p => p.tab === c.id && p.program?.agent));
   }
 
+  // Whether the tab in front shows as a row of its own under the space in front: the space shows
+  // its agents' tabs and the one in front is one of them. That row then takes the selection.
+  frontTabShown(w, tabs) {
+    return Boolean(w.active) && (tabs?.length ?? 0) >= TABS_FROM && !this.tabsFolded.has(w.id) && tabs.some(c => c.active);
+  }
+
   foldTabs(id, cx) {
     this.tabsFolded.has(id) ? this.tabsFolded.delete(id) : this.tabsFolded.add(id);
     this.save("tabs.folded", [...this.tabsFolded]);
@@ -771,8 +780,8 @@ export class SpaceList {
       const program = lead?.program, on = w.active && c.active;
       const ink = on ? t.foreground : stale ? staleInk(t) : t.muted;
       return h_flex().id(`space-tab-${c.id}`).h(ROW - 2).flex_none().pl(left).pr(8).gap(7).items_center().rounded(7)
-        .text_size(12).text_color(ink).when(on, el => el.font_medium())
-        .hover(s => s.bg(t.hover)).cursor_pointer()
+        .text_size(12).text_color(ink).when(on, el => el.font_medium().bg(activeFill(t)))
+        .when(!on, el => el.hover(s => s.bg(t.hover))).cursor_pointer()
         .on_click(() => {
           if (!w.active) run("space.select", { id: w.id });
           if (!c.active || !w.active) run("tab.select", { id: c.id });
@@ -799,6 +808,7 @@ export class SpaceList {
     // fork: a space with a home tab counts once, with the home tab's status (fork-status.js).
     const statuses = f.folded ? inside.flatMap(r => markStatuses(r.w, this.agentTabs(r.w, ps)).map(s => asShown(s, stale(r.w)))).filter(s => MARK_ORDER.includes(s)).sort(byMark) : [];
     const status = statuses.find(s => URGENT.includes(s)) ?? null;
+    const count = foldedCount(f.folded, inside); // fork
     const fill = f.color ? markFill(t, f.color) : t.dim;
     const menu = () => openOverlay({ mod: MOD, kind: "popup", width: 216, height: 180, props: { folderMenu: f.id, machine } });
     const folder = (size, color) => svg("mods/workspace-chrome/folder.svg").size(size).flex_none().text_color(color);
@@ -842,7 +852,10 @@ export class SpaceList {
       .on_click(() => toggleFolder(machine, f.id))
       .on_mouse_down("right", menu)
       .child(tile)
-      .child(div().flex_1().min_w(SIDE_MIN).truncate().font_medium().text_color(t.foreground).child(f.name))
+      // fork: folded, the number of spaces in it follows its name (fork-count.js).
+      .child(h_flex().flex_1().min_w(SIDE_MIN).gap(6).items_center()
+        .child(div().min_w(0).truncate().font_medium().text_color(t.foreground).child(f.name))
+        .when(Boolean(count), el => el.child(div().flex_none().text_color(t.dim).child(`(${count})`))))
       // Folded, it still says when something in it is running or needs you.
       .when(statuses.length > 0, el => el.child(this.marks(statuses, t)))
       .child(div().id(`folder-add-${f.id}`).flex_none().px(4).rounded(4).text_color(t.dim).hover(s => s.bg(t.hover).text_color(t.foreground))
@@ -941,6 +954,9 @@ export class SpaceList {
   row({ w, i, g, tree, folder, nested, tabs, stale, solo }, t, fill, fromIndex, sp) {
     if (stale) fill = t.dim;
     const on = w.active;
+    // When the tab in front has a row of its own, that row takes the selection and the space keeps
+    // the theme's plain one, so it's clear which of its tabs is in front.
+    const selection = this.frontTabShown(w, tabs) ? t.selected : activeFill(t);
     const emoji = EMOJI.exec(w.name)?.[0];
     const letters = lettersOn();
     // fork: two-line rows (repo / branch and commanders on a grey second line), the first
@@ -956,7 +972,7 @@ export class SpaceList {
       .flex_none()
       .justify_center()
       .rounded(7)
-      .when(on, (el) => el.bg(activeFill(t)))
+      .when(on, (el) => el.bg(selection))
       .when(!on, (el) => el.hover((s) => s.bg(t.hover)))
       .when(this.pressed === w.id && this.over !== w.id, (el) => el.opacity(0.5))
       .when(this.pressed !== null && this.over === w.id && this.pressed !== w.id, (el) => el.child(

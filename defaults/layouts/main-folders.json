@@ -190,6 +190,12 @@
         }
       ]
     },
+    "quiet_spaces": {
+      "kind": "switch",
+      "label": "Quiet spaces",
+      "description": "Grey a space where nothing happened for a day.",
+      "default": true
+    },
     "helpers": {
       "kind": "choice",
       "label": "Helpers",
