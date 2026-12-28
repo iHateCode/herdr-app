@@ -1,5 +1,7 @@
 # Herdr
 
+> **This is an unofficial fork.** [Download this version](https://github.com/iHateCode/herdr-app/releases/latest) for Apple Silicon Macs, or see [what it adds](#fork-additions). The install commands below get the official app, not this one.
+
 Herdr is a desktop app for terminals and coding agents. Keep work in spaces, see which agents need you, and leave terminals running when you close the window.
 
 ## Install
