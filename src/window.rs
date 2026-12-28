@@ -7,6 +7,7 @@
 use crate::hc::Core;
 mod corners;
 mod floats;
+mod last_tab; // fork
 mod movable;
 mod pane_drag;
 mod pane_size;
@@ -595,6 +596,8 @@ pub struct AppWindow {
     changing_terminals: HashSet<String>,
     /// Fork: parked terminals whose tab was their space's home tab.
     parked_homes: HashSet<String>,
+    /// Fork: last tabs waiting for the terminal that replaces them, by its new pane.
+    replaced_tabs: HashMap<String, last_tab::Replaced>,
     /// Closed terminals stay excluded until kill completes and a listing drops them.
     closing_terminals: HashMap<String, bool>,
     pending_terminals: std::collections::BTreeMap<String, PendingTerminalChange>,
@@ -722,6 +725,7 @@ impl AppWindow {
             draining: false,
             changing_terminals: HashSet::new(),
             parked_homes: HashSet::new(),
+            replaced_tabs: HashMap::new(),
             closing_terminals: HashMap::new(),
             pending_terminals: Default::default(),
             documents: {
@@ -3014,13 +3018,14 @@ impl AppWindow {
             let (launch, result) = job.await;
             let result = this.update_in(cx, |this, window, cx| {
                 this.pending_launches.remove(&launch.pane);
+                let replaced = this.replaced_tabs.remove(&launch.pane); // fork
                 let result = result.and_then(|(address, cwd)| {
                     let fresh = FreshLaunch { pane: launch.pane.clone(), address: &address, size: launch.size };
                     let committed = if generation != this.core_generation || this.draining {
                         Err("the core connection changed during launch".into())
                     } else {
                         this.track_launch_view();
-                        this.commit_launch(launch, &address, cwd, revision == this.navigation_revision)
+                        this.commit_replacing(replaced, launch, &address, cwd, revision == this.navigation_revision, cx) // fork: a last tab's replacement
                     };
                     match committed {
                         Ok(value) => {
@@ -3742,6 +3747,7 @@ impl AppWindow {
             }
             "tab.close" => {
                 let Some(id) = Self::owned(a, "id").or(active_ctx) else { return self.fail("no tab to close") };
+                if self.replace_last_tab(&id, a, person, window, cx) { return; } // fork: the space stays
                 let Some(p) = self.model.space_of(&id) else { return self.fail(format!("no tab {id:?}")) };
                 // The last tab takes its space with it: ask like closing the space.
                 if p.tabs.len() == 1 {
@@ -6703,6 +6709,7 @@ mod tests {
     use gpui::{div, point, px, size, Context, IntoElement, Render, TestAppContext, Window};
     use gpui::prelude::*;
     include!("window_side_buttons_test.rs"); // fork: kept in its own file
+    include!("window_last_tab_test.rs"); // fork: kept in its own file
 
     #[test]
     fn tab_pin_takes_only_a_boolean_or_nothing() {

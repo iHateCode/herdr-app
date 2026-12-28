@@ -1577,3 +1577,11 @@ above; where the two disagree, this section wins.
   deleted when the mod stops shipping. Delete `.dev` to get the shipped
   version back at the next launch (an edited folder is then moved to
   `<name>-edited` as usual).
+- **Closing the last tab.** When the person closes a space's last tab (a key,
+  a click, a menu, or closing its only pane), a fresh terminal in the same
+  folder and on the same machine takes its place and the space stays, without
+  asking. If the terminal can't start, the old tab stays. Nothing changes for
+  scripts: `herdr-app do tab.close` on a last tab still needs
+  `--confirmed true` and closes the space, and so does a key bound to
+  `tab.close` with `confirmed: true`. A last tab whose program exits by itself
+  still closes its space. `space.close` closes a space, as before.
