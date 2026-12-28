@@ -93,18 +93,33 @@ fn last_tab_replaced(cx: &mut gpui::TestAppContext) {
     assert_eq!((tabs(cx, "s1"), calls()), (one("sib"), vec!["run".into(), "new4".into(), "new2".into()]), "another tab arrived");
     close_then(cx, &|this| { this.model.split("pe", crate::layout::Axis::Row, "pf", "split"); });
     assert_eq!((tabs(cx, "s1"), calls()), (one("split"), vec!["run".into(), "new5".into(), "sib".into()]), "a pane added since is kept");
+    // Another screen placed the new terminal first: that one is kept.
+    close_then(cx, &|this| { this.model.add_tab("s1", crate::model::Tab::new("e2", "", "pe2", "new6")); });
+    assert_eq!((tabs(cx, "s1"), calls()), (one("new6"), vec!["run".into(), "split".into()]), "a terminal placed elsewhere lives on");
+    // The layout went away meanwhile: the old tab stays, as for any launch.
+    close_then(cx, &|this| {
+        this.model.add_tab("s1", crate::model::Tab::new("e3", "", "pe3", "other"));
+        this.documents.get_mut("").unwrap().available = false;
+    });
+    assert_eq!((tabs(cx, "s1"), calls()), (Some(vec!["new6".into(), "other".into()]), vec!["run".into(), "new7".into()]));
+    view.update_in(cx, |this, _, _| {
+        this.documents.get_mut("").unwrap().available = true;
+        this.model.remove_tab("e3");
+        this.model.remove_tab("e2");
+        this.model.add_space("s1", "one", "", crate::model::Tab::new("e", "", "pf", "split"));
+    });
     // The old tab now belongs to another space: that one isn't touched.
     close_then(cx, &|this| {
         this.model.add_tab("s1", crate::model::Tab::new("g", "", "pg", "stays"));
         this.model.remove_tab("e");
         this.model.add_space_unshown("s3", "three", "", crate::model::Tab::new("e", "", "pf", "split"));
     });
-    assert_eq!((tabs(cx, "s1"), tabs(cx, "s3"), calls()), (one("stays"), one("split"), vec!["run".into(), "new6".into()]));
+    assert_eq!((tabs(cx, "s1"), tabs(cx, "s3"), calls()), (one("stays"), one("split"), vec!["run".into(), "new8".into()]));
     // The space closed meanwhile: no terminal is left behind, and no error shows.
     close_then(cx, &|this| { this.model.remove_space("s1"); });
-    assert_eq!((tabs(cx, "s1"), calls()), (None, vec!["run".into(), "new7".into()]));
-    // (One toast is up, from the refused start above.)
-    cx.update(|_, cx| assert_eq!(view.read(cx).overlays.len(), 1));
+    assert_eq!((tabs(cx, "s1"), calls()), (None, vec!["run".into(), "new9".into()]));
+    // (Two toasts are up, from the refused start and the missing layout above.)
+    cx.update(|_, cx| assert_eq!(view.read(cx).overlays.len(), 2));
 
     // A pane's id isn't a tab's.
     cx.update(|window, cx| view.update(cx, |this, cx| {

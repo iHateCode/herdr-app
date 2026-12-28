@@ -49,10 +49,16 @@ impl AppWindow {
         let here: Vec<String> = self.model.space(&replaced.space).into_iter()
             .flat_map(|s| s.tabs.iter().flat_map(|t| t.root.panes())).map(|p| p.id.clone()).collect();
         let (old, other): (Vec<_>, Vec<_>) = here.into_iter().partition(|p| replaced.panes.contains(p));
+        if !old.is_empty() {
+            self.require_document(launch.machine.as_deref())?;
+        }
         let result = if !old.is_empty() && other.is_empty() {
             self.commit_launch(launch, address, cwd, same_view)?
         } else {
-            self.kill(vec![address.to_owned()], cx);
+            // Another screen may have given it a pane already: then it stays.
+            if self.model.pane_of(address).is_none() {
+                self.kill(vec![address.to_owned()], cx);
+            }
             json!({ "ok": true })
         };
         let addresses = old.iter().filter_map(|p| self.model.address_of(p)).collect();
